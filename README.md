@@ -24,7 +24,15 @@ The browser can select an external virtual audio cable as its output when the br
 
 ## Tests
 
-Run `node --test tests/*.mjs` from the repository root. Nine Node DSP tests passed locally on 2026-11-24. These check original passthrough and bounded finite samples for the presets; they do **not** establish audio quality, hardware latency, browser microphone integration or an Android build. Those need device testing.
+Run `node --test tests/dsp.test.mjs` from the repository root. GitHub Actions runs the same command on Node 22 for every push and pull request.
+
+The 17 tests check:
+
+- original passthrough;
+- that every preset produces finite samples within [-1, 1];
+- that every preset shifts a 220 Hz tone to within 12% of the intended pitch (220 × 2^(semitones/12)).
+
+Measured accuracy is within about 10%; the largest shifts (Cartoon +10, Demon −10) are the least accurate. The tests do **not** establish audio quality, hardware latency, browser microphone integration or an Android build. Those need device testing.
 
 ## Source layout
 
