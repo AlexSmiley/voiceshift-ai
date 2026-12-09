@@ -1,0 +1,18 @@
+name: Format
+on: [push, pull_request]
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npx --yes prettier@3.10.2 --check "**/*.{js,jsx,ts,tsx,mjs,cjs}"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: |
+          curl -sSfL -o gjf.jar https://repo1.maven.org/maven2/com/google/googlejavaformat/google-java-format/1.28.0/google-java-format-1.28.0-all-deps.jar
+          git ls-files "*.java" | xargs java -jar gjf.jar --dry-run --set-exit-if-changed
