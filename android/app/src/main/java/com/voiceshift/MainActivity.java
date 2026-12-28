@@ -106,14 +106,15 @@ public class MainActivity extends Activity {
         new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[] {0xff14304c, INK, INK}));
     l.setPadding(dp(8), dp(8), dp(8), 0);
     // Android 15 draws apps behind the system bars, so keep the tiles clear of them.
-    l.setOnApplyWindowInsetsListener((v, insets) -> {
-      v.setPadding(
-          dp(8) + insets.getSystemWindowInsetLeft(),
-          dp(8) + insets.getSystemWindowInsetTop(),
-          dp(8) + insets.getSystemWindowInsetRight(),
-          insets.getSystemWindowInsetBottom());
-      return insets;
-    });
+    l.setOnApplyWindowInsetsListener(
+        (v, insets) -> {
+          v.setPadding(
+              dp(8) + insets.getSystemWindowInsetLeft(),
+              dp(8) + insets.getSystemWindowInsetTop(),
+              dp(8) + insets.getSystemWindowInsetRight(),
+              insets.getSystemWindowInsetBottom());
+          return insets;
+        });
     setContentView(l);
 
     LinearLayout stage = tile(l, true, 1);
@@ -149,16 +150,17 @@ public class MainActivity extends Activity {
     microphone = button("Start microphone");
     paint(microphone, true);
     session.addView(microphone, new LinearLayout.LayoutParams(-1, dp(52)));
-    microphone.setOnClickListener(v -> {
-      if (running) {
-        running = false;
-      } else if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
-          != PackageManager.PERMISSION_GRANTED) {
-        requestPermissions(new String[] {android.Manifest.permission.RECORD_AUDIO}, 1);
-      } else {
-        start();
-      }
-    });
+    microphone.setOnClickListener(
+        v -> {
+          if (running) {
+            running = false;
+          } else if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
+              != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[] {android.Manifest.permission.RECORD_AUDIO}, 1);
+          } else {
+            start();
+          }
+        });
   }
 
   public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
@@ -180,69 +182,72 @@ public class MainActivity extends Activity {
     running = true;
     microphone.setText("Stop microphone");
     worker =
-        new Thread(() -> {
-          AudioRecord in = null;
-          AudioTrack out = null;
-          try {
-            int rate = 48000;
-            int n = Math.max(2048, AudioRecord.getMinBufferSize(rate, 16, 2));
-            in = new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, rate, 16, 2, n);
-            out =
-                new AudioTrack.Builder()
-                    .setAudioAttributes(
-                        new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build())
-                    .setAudioFormat(
-                        new AudioFormat.Builder()
-                            .setSampleRate(rate)
-                            .setEncoding(2)
-                            .setChannelMask(4)
-                            .build())
-                    .setBufferSizeInBytes(Math.max(n, AudioTrack.getMinBufferSize(rate, 4, 2)))
-                    .setTransferMode(AudioTrack.MODE_STREAM)
-                    .build();
-            in.startRecording();
-            out.play();
-            short[] a = new short[256];
-            float[] ring = new float[8192], delay = new float[8640];
-            int w = 0, e = 0, t = 0;
-            double phase = 0;
-            while (running) {
-              int count = in.read(a, 0, a.length);
-              if (count <= 0) break;
-              for (int i = 0; i < count; i++) {
-                float x = a[i] / 32768f;
-                ring[w] = x;
-                phase = (phase + 1025 - Math.pow(2, pitch / 12.0)) % 1024;
-                double q = phase / 1024;
-                float y =
-                    pitch == 0
-                        ? x
-                        : (float)
-                            (tap(ring, w, 32 + phase) * Math.pow(Math.sin(Math.PI * q), 2)
-                                + tap(ring, w, 32 + (phase + 512) % 1024)
-                                    * Math.pow(Math.cos(Math.PI * q), 2));
-                w = (w + 1) % ring.length;
-                y *= 1 - robot + robot * Math.sin(2 * Math.PI * 65 * t++ / rate);
-                float z = delay[e];
-                delay[e] = y + z * .25f;
-                e = (e + 1) % delay.length;
-                a[i] = (short) (32767 * Math.max(-1, Math.min(1, y + echo * z)));
+        new Thread(
+            () -> {
+              AudioRecord in = null;
+              AudioTrack out = null;
+              try {
+                int rate = 48000;
+                int n = Math.max(2048, AudioRecord.getMinBufferSize(rate, 16, 2));
+                in = new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, rate, 16, 2, n);
+                out =
+                    new AudioTrack.Builder()
+                        .setAudioAttributes(
+                            new AudioAttributes.Builder()
+                                .setUsage(AudioAttributes.USAGE_MEDIA)
+                                .build())
+                        .setAudioFormat(
+                            new AudioFormat.Builder()
+                                .setSampleRate(rate)
+                                .setEncoding(2)
+                                .setChannelMask(4)
+                                .build())
+                        .setBufferSizeInBytes(Math.max(n, AudioTrack.getMinBufferSize(rate, 4, 2)))
+                        .setTransferMode(AudioTrack.MODE_STREAM)
+                        .build();
+                in.startRecording();
+                out.play();
+                short[] a = new short[256];
+                float[] ring = new float[8192], delay = new float[8640];
+                int w = 0, e = 0, t = 0;
+                double phase = 0;
+                while (running) {
+                  int count = in.read(a, 0, a.length);
+                  if (count <= 0) break;
+                  for (int i = 0; i < count; i++) {
+                    float x = a[i] / 32768f;
+                    ring[w] = x;
+                    phase = (phase + 1025 - Math.pow(2, pitch / 12.0)) % 1024;
+                    double q = phase / 1024;
+                    float y =
+                        pitch == 0
+                            ? x
+                            : (float)
+                                (tap(ring, w, 32 + phase) * Math.pow(Math.sin(Math.PI * q), 2)
+                                    + tap(ring, w, 32 + (phase + 512) % 1024)
+                                        * Math.pow(Math.cos(Math.PI * q), 2));
+                    w = (w + 1) % ring.length;
+                    y *= 1 - robot + robot * Math.sin(2 * Math.PI * 65 * t++ / rate);
+                    float z = delay[e];
+                    delay[e] = y + z * .25f;
+                    e = (e + 1) % delay.length;
+                    a[i] = (short) (32767 * Math.max(-1, Math.min(1, y + echo * z)));
+                  }
+                  waveform = a.clone();
+                  wave.postInvalidate();
+                  out.write(a, 0, count);
+                }
+              } catch (Exception ex) {
+                runOnUiThread(() -> Toast.makeText(this, ex.toString(), Toast.LENGTH_LONG).show());
+              } finally {
+                running = false;
+                if (in != null) in.release();
+                if (out != null) out.release();
+                waveform = new short[256];
+                wave.postInvalidate();
+                runOnUiThread(() -> microphone.setText("Start microphone"));
               }
-              waveform = a.clone();
-              wave.postInvalidate();
-              out.write(a, 0, count);
-            }
-          } catch (Exception ex) {
-            runOnUiThread(() -> Toast.makeText(this, ex.toString(), Toast.LENGTH_LONG).show());
-          } finally {
-            running = false;
-            if (in != null) in.release();
-            if (out != null) out.release();
-            waveform = new short[256];
-            wave.postInvalidate();
-            runOnUiThread(() -> microphone.setText("Start microphone"));
-          }
-        });
+            });
     worker.start();
   }
 
