@@ -6,13 +6,13 @@ Real-time microphone voice changer for the browser and Android. This is a **DSP 
 
 ## Web
 
-Run `python -m http.server 8000 --directory web` from the repository root and open http://localhost:8000. Grant microphone permission, choose an effect, and use headphones to prevent feedback. HTTPS is required outside localhost. Browser recording uses the available MediaRecorder format (usually WebM or MP4), **not WAV**.
+Run `python -m http.server 8000 --directory web` from the repository root and open http://localhost:8000. Grant microphone permission, choose a voice, and use headphones to prevent feedback. Before the microphone is on, the page previews each voice by running a short synthesized melody through the same DSP engine (`web/dsp.mjs`) and drawing its spectrum. HTTPS is required outside localhost. Browser recording uses the available MediaRecorder format (usually WebM or MP4), **not WAV**.
 
 To deploy to Vercel, import the GitHub repository with the included `vercel.json` pointing at `web/`. No backend or environment variables are required.
 
 ## Android
 
-Open `android/` in Android Studio, install SDK 35, sync Gradle and run on a physical device. Grant microphone permission and tap Start again. Android uses Java AudioRecord / AudioTrack; it does not yet use Kotlin/Oboe. Output uses Android system routing. Android recording and individual effect sliders are not implemented.
+Open `android/` in Android Studio, install SDK 35, sync Gradle and run on a physical device. Tap Start microphone and grant permission. Android uses Java AudioRecord / AudioTrack; it does not yet use Kotlin/Oboe. Output uses Android system routing. Android recording and individual effect sliders are not implemented.
 
 ## Effects
 

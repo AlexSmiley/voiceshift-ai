@@ -2,7 +2,9 @@ package com.voiceshift;
 
 import android.app.*;
 import android.content.pm.PackageManager;
+import android.content.res.ColorStateList;
 import android.graphics.*;
+import android.graphics.drawable.*;
 import android.media.*;
 import android.os.*;
 import android.view.*;
@@ -15,52 +17,170 @@ public class MainActivity extends Activity {
   volatile short[] waveform = new short[256];
   Thread worker;
   Wave wave;
+  Button microphone;
+  final Button[] voices = new Button[NAMES.length];
+
+  static final String[] NAMES = {
+    "Original", "Male", "Female", "Deep", "Robot", "Alien", "Cartoon", "Demon"
+  };
+  static final int[] PITCH = {0, -4, 5, -8, 0, 7, 10, -10};
+  static final float[] ROBOT = {0, 0, 0, 0, 1, .6f, 0, .4f};
+  static final float[] ECHO = {0, 0, 0, 0, 0, .2f, 0, .3f};
+
+  static final int INK = 0xff060a10;
+  static final int PANEL = 0xff0f1722;
+  static final int WELL = 0xff1a2736;
+  static final int LINE = 0x2ba0d0f5;
+  static final int DEEP = 0xff3c7fb4;
+  static final int SKY = 0xff93d3ff;
+  static final int ICE = 0xffe3f4ff;
+  static final int TEXT = 0xffe9f3fb;
+  static final int MUTED = 0xff92a9bc;
+
+  int dp(float value) {
+    return Math.round(value * getResources().getDisplayMetrics().density);
+  }
+
+  GradientDrawable fill(int color, float radius) {
+    GradientDrawable shape = new GradientDrawable();
+    shape.setColor(color);
+    shape.setCornerRadius(dp(radius));
+    return shape;
+  }
+
+  /** A gapped tile. The focused one wears a light blue gradient border, the rest a hairline. */
+  LinearLayout tile(LinearLayout parent, boolean focused, float weight) {
+    GradientDrawable border;
+    if (focused) {
+      border = new GradientDrawable(GradientDrawable.Orientation.BL_TR, new int[] {DEEP, SKY, ICE});
+      border.setCornerRadius(dp(12));
+    } else {
+      border = fill(LINE, 12);
+    }
+    int edge = focused ? dp(2) : Math.max(1, dp(1));
+    LayerDrawable background = new LayerDrawable(new Drawable[] {border, fill(PANEL, 11)});
+    background.setLayerInset(1, edge, edge, edge, edge);
+    LinearLayout tile = new LinearLayout(this);
+    tile.setOrientation(LinearLayout.VERTICAL);
+    tile.setBackground(background);
+    tile.setPadding(dp(16), dp(14), dp(16), dp(16));
+    LinearLayout.LayoutParams params =
+        new LinearLayout.LayoutParams(-1, weight > 0 ? 0 : -2, weight);
+    params.bottomMargin = dp(8);
+    parent.addView(tile, params);
+    return tile;
+  }
+
+  TextView text(String value, int color, float size, String family) {
+    TextView view = new TextView(this);
+    view.setText(value);
+    view.setTextColor(color);
+    view.setTextSize(size);
+    view.setTypeface(Typeface.create(family, Typeface.NORMAL));
+    return view;
+  }
+
+  Button button(String label) {
+    Button view = new Button(this);
+    view.setText(label);
+    view.setAllCaps(false);
+    view.setTextSize(15);
+    view.setStateListAnimator(null);
+    view.setMinHeight(dp(48));
+    return view;
+  }
+
+  void paint(Button view, boolean active) {
+    view.setTextColor(active ? 0xff06131f : TEXT);
+    view.setBackground(
+        new RippleDrawable(ColorStateList.valueOf(0x4493d3ff), fill(active ? SKY : WELL, 8), null));
+  }
 
   public void onCreate(Bundle b) {
     super.onCreate(b);
+    getWindow().setStatusBarColor(INK);
+    getWindow().setNavigationBarColor(INK);
     LinearLayout l = new LinearLayout(this);
-    l.setOrientation(1);
-    l.setPadding(24, 24, 24, 24);
+    l.setOrientation(LinearLayout.VERTICAL);
+    l.setBackground(
+        new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[] {0xff14304c, INK, INK}));
+    l.setPadding(dp(8), dp(8), dp(8), 0);
+    // Android 15 draws apps behind the system bars, so keep the tiles clear of them.
+    l.setOnApplyWindowInsetsListener(
+        (v, insets) -> {
+          v.setPadding(
+              dp(8) + insets.getSystemWindowInsetLeft(),
+              dp(8) + insets.getSystemWindowInsetTop(),
+              dp(8) + insets.getSystemWindowInsetRight(),
+              insets.getSystemWindowInsetBottom());
+          return insets;
+        });
     setContentView(l);
-    TextView title = new TextView(this);
-    title.setText("VoiceShift AI — use headphones");
-    l.addView(title);
-    wave = new Wave();
-    l.addView(wave, new LinearLayout.LayoutParams(-1, 240));
-    Spinner s = new Spinner(this);
-    String[] names = {"Original", "Male", "Female", "Deep", "Robot", "Alien", "Cartoon", "Demon"};
-    s.setAdapter(
-        new ArrayAdapter<String>(this, android.R.layout.simple_spinner_dropdown_item, names));
-    l.addView(s);
-    s.setOnItemSelectedListener(
-        new android.widget.AdapterView.OnItemSelectedListener() {
-          public void onNothingSelected(AdapterView<?> a) {}
 
-          public void onItemSelected(AdapterView<?> a, View v, int p, long id) {
-            pitch = new int[] {0, -4, 5, -8, 0, 7, 10, -10}[p];
-            robot = new float[] {0, 0, 0, 0, 1, .6f, 0, .4f}[p];
-            echo = p == 5 ? .2f : p == 7 ? .3f : 0;
+    LinearLayout stage = tile(l, true, 1);
+    stage.addView(text("Change your voice", ICE, 30, "sans-serif-thin"));
+    wave = new Wave();
+    stage.addView(wave, new LinearLayout.LayoutParams(-1, 0, 1));
+    stage.addView(
+        text(
+            "Use headphones, or the speaker will feed back into the microphone.",
+            MUTED,
+            14,
+            "sans-serif"));
+
+    LinearLayout choices = tile(l, false, 0);
+    choices.addView(text("Voice", TEXT, 16, "sans-serif"));
+    LinearLayout row = null;
+    for (int i = 0; i < NAMES.length; i++) {
+      if (i % 2 == 0) {
+        row = new LinearLayout(this);
+        choices.addView(row);
+      }
+      final int index = i;
+      voices[i] = button(NAMES[i]);
+      voices[i].setOnClickListener(v -> choose(index));
+      LinearLayout.LayoutParams cell = new LinearLayout.LayoutParams(0, dp(48), 1);
+      cell.topMargin = dp(8);
+      if (i % 2 == 0) cell.rightMargin = dp(8);
+      row.addView(voices[i], cell);
+    }
+    choose(0);
+
+    LinearLayout session = tile(l, false, 0);
+    microphone = button("Start microphone");
+    paint(microphone, true);
+    session.addView(microphone, new LinearLayout.LayoutParams(-1, dp(52)));
+    microphone.setOnClickListener(
+        v -> {
+          if (running) {
+            running = false;
+          } else if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
+              != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[] {android.Manifest.permission.RECORD_AUDIO}, 1);
+          } else {
+            start();
           }
         });
-    Button start = new Button(this);
-    start.setText("Start microphone");
-    l.addView(start);
-    start.setOnClickListener(
-        v -> {
-          if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
-              != PackageManager.PERMISSION_GRANTED)
-            requestPermissions(new String[] {android.Manifest.permission.RECORD_AUDIO}, 1);
-          else start();
-        });
-    Button stop = new Button(this);
-    stop.setText("Stop");
-    l.addView(stop);
-    stop.setOnClickListener(v -> running = false);
+  }
+
+  public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
+    if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) start();
+  }
+
+  void choose(int index) {
+    pitch = PITCH[index];
+    robot = ROBOT[index];
+    echo = ECHO[index];
+    for (int i = 0; i < voices.length; i++) {
+      paint(voices[i], i == index);
+      voices[i].setSelected(i == index);
+    }
   }
 
   void start() {
     if (worker != null && worker.isAlive()) return;
     running = true;
+    microphone.setText("Stop microphone");
     worker =
         new Thread(
             () -> {
@@ -123,6 +243,9 @@ public class MainActivity extends Activity {
                 running = false;
                 if (in != null) in.release();
                 if (out != null) out.release();
+                waveform = new short[256];
+                wave.postInvalidate();
+                runOnUiThread(() -> microphone.setText("Start microphone"));
               }
             });
     worker.start();
@@ -147,16 +270,21 @@ public class MainActivity extends Activity {
     }
 
     protected void onDraw(Canvas c) {
-      p.setColor(0xffa78bfa);
-      p.setStrokeWidth(3);
       short[] a = waveform;
-      for (int i = 1; i < a.length; i++)
-        c.drawLine(
-            (i - 1) * getWidth() / (float) a.length,
-            getHeight() * (.5f - a[i - 1] / 65536f),
-            i * getWidth() / (float) a.length,
-            getHeight() * (.5f - a[i] / 65536f),
-            p);
+      int bars = Math.max(1, getWidth() / dp(5));
+      float middle = getHeight() / 2f;
+      p.setStrokeWidth(dp(2));
+      for (int i = 0; i < bars; i++) {
+        float loud = 0;
+        int from = i * a.length / bars;
+        int to = Math.max(from + 1, (i + 1) * a.length / bars);
+        for (int j = from; j < to && j < a.length; j++)
+          loud = Math.max(loud, Math.abs(a[j]) / 32768f);
+        float half = Math.max(dp(1), (float) Math.sqrt(loud) * getHeight() * .46f);
+        p.setColor(loud > .25f ? ICE : loud > .002f ? SKY : DEEP);
+        float x = (i + .5f) * getWidth() / bars;
+        c.drawLine(x, middle - half, x, middle + half, p);
+      }
     }
   }
 }
